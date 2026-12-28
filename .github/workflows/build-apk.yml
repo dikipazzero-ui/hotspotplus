@@ -24,7 +24,7 @@ jobs:
 
       - name: Install web dependencies & build WebView assets
         run: |
-          npm install --no-audit --no-fund
+          npm install --legacy-peer-deps --no-audit --no-fund
           npx vite build --base=./
           rm -rf android/app/src/main/assets
           mkdir -p android/app/src/main/assets
@@ -39,11 +39,11 @@ jobs:
 
       - name: Setup Android SDK (API 34)
         uses: android-actions/setup-android@v3
-        with:
-          packages: "platform-tools platforms;android-34 build-tools;34.0.0"
 
-      - name: Accept Android SDK licenses
-        run: yes | sdkmanager --licenses > /dev/null || true
+      - name: Install Android SDK 34 packages
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Setup Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
