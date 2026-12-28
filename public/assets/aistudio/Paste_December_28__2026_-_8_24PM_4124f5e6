@@ -1,0 +1,1525 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Hotspot Monitor Pro - Non-Root Android</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e2e',
+                            900: '#0f172a',
+                            950: '#090d16',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar & Mobile App Feel */
+        body {
+            background-color: #090d16;
+            color: #f1f5f9;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        .selectable-code {
+            user-select: text;
+            -webkit-user-select: text;
+        }
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 9999px;
+        }
+        @keyframes pulse-ring {
+            0% { transform: scale(0.85); opacity: 0.8; }
+            50% { transform: scale(1.25); opacity: 0; }
+            100% { transform: scale(0.85); opacity: 0; }
+        }
+        .animate-pulse-ring {
+            animation: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center bg-slate-950 text-slate-100 font-sans pb-24">
+
+    <!-- Mobile App Container -->
+    <div class="w-full max-w-md min-h-screen bg-slate-950 flex flex-col relative shadow-2xl border-x border-slate-800/60">
+
+        <!-- 1. HEADER & STATUS HOTSPOT -->
+        <header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/80 px-4 py-3.5">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <!-- Status Indicator Pulse -->
+                    <div class="relative flex items-center justify-center w-10 h-10 rounded-xl bg-slate-900 border border-slate-800">
+                        <span id="status-ring" class="absolute w-7 h-7 rounded-full bg-emerald-500/30 animate-pulse-ring"></span>
+                        <i id="status-icon" data-lucide="wifi" class="w-5 h-5 text-emerald-400 relative z-10"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-1.5">
+                            <h1 id="ssid-display" class="font-bold text-base tracking-tight text-white">Galaxy_Hotspot_5G</h1>
+                            <button onclick="openSsidModal()" class="p-1 text-slate-400 hover:text-cyan-400 rounded-lg transition-colors" title="Ubah Nama SSID">
+                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                        <div class="flex items-center gap-2 text-xs">
+                            <span id="hotspot-badge" class="inline-flex items-center gap-1 text-emerald-400 font-medium">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                                Non-Root • Proxy/VPN Mode
+                            </span>
+                            <span class="text-slate-600">•</span>
+                            <span class="font-mono text-slate-400 text-[11px]">192.168.43.1</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Start / Stop Monitoring Toggle -->
+                <button id="toggle-monitor-btn" onclick="toggleMonitoring()" class="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30 hover:bg-rose-500/25 active:scale-95 transition-all">
+                    <i id="toggle-icon" data-lucide="square" class="w-3.5 h-3.5 fill-current"></i>
+                    <span id="toggle-text">Stop</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- NAVIGATION TABS (Dashboard vs Panduan & Kode Kotlin) -->
+        <div class="px-4 pt-3">
+            <div class="grid grid-cols-2 p-1 bg-slate-900 rounded-xl border border-slate-800/80">
+                <button id="tab-btn-dashboard" onclick="switchTab('dashboard')" class="flex items-center justify-center gap-2 py-2 text-xs font-semibold rounded-lg bg-gradient-to-r from-cyan-500/20 to-emerald-500/20 text-cyan-300 border border-cyan-500/30 transition-all">
+                    <i data-lucide="activity" class="w-4 h-4"></i>
+                    Monitor Hotspot
+                </button>
+                <button id="tab-btn-native" onclick="switchTab('native')" class="flex items-center justify-center gap-2 py-2 text-xs font-semibold rounded-lg text-slate-400 hover:text-slate-200 transition-all">
+                    <i data-lucide="code-2" class="w-4 h-4"></i>
+                    Kode APK (Kotlin)
+                </button>
+            </div>
+        </div>
+
+        <!-- TAB 1: DASHBOARD PEMANTAUAN -->
+        <main id="view-dashboard" class="flex-1 px-4 py-4 space-y-4">
+
+            <!-- Panel Panduan Pengaturan Proxy Klien (Untuk Pengukuran Akurat Non-Root) -->
+            <section class="p-3.5 rounded-2xl bg-gradient-to-br from-cyan-950/50 via-slate-900 to-emerald-950/30 border border-cyan-500/30 space-y-2.5 shadow-lg">
+                <div class="flex items-start justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <div class="w-7 h-7 rounded-lg bg-cyan-500/20 border border-cyan-500/30 flex items-center justify-center shrink-0">
+                            <i data-lucide="shield-check" class="w-4 h-4 text-cyan-400"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-xs font-bold text-cyan-300">Mode Akurat Per-Perangkat (Tanpa Root)</h2>
+                            <p class="text-[11px] text-slate-400">Atur Wi-Fi Proxy manual di HP klien ke alamat di bawah:</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- IP Gateway & Port Copy Boxes -->
+                <div class="grid grid-cols-2 gap-2 pt-0.5">
+                    <button onclick="copyQuickText('192.168.43.1', 'IP Proxy Gateway')" class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-950/90 hover:bg-slate-950 border border-slate-800 hover:border-cyan-500/50 transition-all group active:scale-95">
+                        <div class="text-left">
+                            <span class="block text-[10px] text-slate-500 uppercase font-semibold">Host / Gateway</span>
+                            <span class="font-mono text-xs font-bold text-cyan-300">192.168.43.1</span>
+                        </div>
+                        <i data-lucide="copy" class="w-3.5 h-3.5 text-slate-400 group-hover:text-cyan-400"></i>
+                    </button>
+
+                    <button onclick="copyQuickText('8080', 'Port Proxy')" class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-950/90 hover:bg-slate-950 border border-slate-800 hover:border-emerald-500/50 transition-all group active:scale-95">
+                        <div class="text-left">
+                            <span class="block text-[10px] text-slate-500 uppercase font-semibold">Port Proxy</span>
+                            <span class="font-mono text-xs font-bold text-emerald-400">8080</span>
+                        </div>
+                        <i data-lucide="copy" class="w-3.5 h-3.5 text-slate-400 group-hover:text-emerald-400"></i>
+                    </button>
+                </div>
+                <p class="text-[10px] text-slate-400 leading-relaxed">
+                    <span class="text-emerald-400 font-semibold">Catatan:</span> Klien dengan Proxy aktif dihitung <span class="text-slate-200 font-medium">100% Akurat</span> via <code class="font-mono text-cyan-300">LocalProxyService</code>. Klien tanpa proxy memakai <span class="text-amber-400 font-medium">Estimasi Proporsional</span>.
+                </p>
+            </section>
+
+            <!-- 2. RINGKASAN PEMAKAIAN TOTAL HOTSPOT & SPEED METER -->
+            <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-lg">
+                <div class="flex items-center justify-between mb-3">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="gauge" class="w-4 h-4 text-cyan-400"></i>
+                        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Ringkasan Trafik Global</h2>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="text-[11px] font-mono text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-md">
+                            <span id="active-devices-badge">3</span> Aktif
+                        </span>
+                        <button onclick="resetTrafficCounter()" class="text-[11px] text-slate-400 hover:text-cyan-400 flex items-center gap-1 transition-colors">
+                            <i data-lucide="rotate-ccw" class="w-3 h-3"></i> Reset
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Grid Total Data & Kecepatan Live -->
+                <div class="grid grid-cols-2 gap-3 mb-3">
+                    <div class="bg-slate-950/90 border border-slate-800/80 rounded-xl p-3">
+                        <span class="text-[10px] uppercase tracking-wider text-slate-500 block mb-1">Total Kuota Hotspot</span>
+                        <div class="flex items-baseline gap-1">
+                            <span id="total-data-val" class="text-xl font-bold font-mono text-white">482.6</span>
+                            <span id="total-data-unit" class="text-xs font-semibold text-cyan-400">MB</span>
+                        </div>
+                        <div class="flex items-center gap-2 mt-1.5 text-[10px] font-mono">
+                            <span class="text-emerald-400">↓ <span id="total-dl-val">418.2 MB</span></span>
+                            <span class="text-cyan-400">↑ <span id="total-ul-val">64.4 MB</span></span>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-950/90 border border-slate-800/80 rounded-xl p-3">
+                        <span class="text-[10px] uppercase tracking-wider text-slate-500 block mb-1">Kecepatan Real-Time</span>
+                        <div class="flex items-baseline gap-1">
+                            <span id="live-speed-val" class="text-xl font-bold font-mono text-emerald-400">1.51</span>
+                            <span id="live-speed-unit" class="text-xs font-semibold text-slate-300">MB/s</span>
+                        </div>
+                        <div class="flex items-center gap-2 mt-1.5 text-[10px] font-mono">
+                            <span class="text-emerald-400">↓ <span id="dl-speed-val">1.33 MB/s</span></span>
+                            <span class="text-cyan-400">↑ <span id="ul-speed-val">184 KB/s</span></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Grafik Live 60 Detik -->
+                <div class="relative h-20 w-full bg-slate-950/70 rounded-xl border border-slate-800/60 overflow-hidden">
+                    <canvas id="trafficChart" class="w-full h-full block"></canvas>
+                    <span class="absolute top-1.5 right-2 text-[9px] font-mono text-slate-500">Live 60d</span>
+                </div>
+            </section>
+
+            <!-- 3. DAFTAR PERANGKAT TERHUBUNG (ARP + PER-DEVICE QUOTA) -->
+            <section class="space-y-3">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="smartphone" class="w-4 h-4 text-emerald-400"></i>
+                        <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-300">
+                            Konsumsi Per Perangkat (<span id="device-count" class="text-cyan-400 font-mono">4</span>)
+                        </h2>
+                    </div>
+                    <button onclick="scanDevicesNow()" id="scan-btn" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-xs font-medium text-cyan-400 active:scale-95 transition-all">
+                        <i id="scan-icon" data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                        <span>Pindai ARP</span>
+                    </button>
+                </div>
+
+                <!-- Filter Chips -->
+                <div class="flex items-center gap-2 overflow-x-auto pb-1">
+                    <button onclick="setDeviceFilter('ALL')" id="filter-all" class="px-3 py-1 rounded-full text-xs font-medium bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 whitespace-nowrap">
+                        Semua Klien
+                    </button>
+                    <button onclick="setDeviceFilter('REACHABLE')" id="filter-reachable" class="px-3 py-1 rounded-full text-xs font-medium bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200 whitespace-nowrap">
+                        Aktif (REACHABLE)
+                    </button>
+                    <button onclick="setDeviceFilter('PROXY')" id="filter-proxy" class="px-3 py-1 rounded-full text-xs font-medium bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200 whitespace-nowrap">
+                        Hanya Mode Akurat
+                    </button>
+                </div>
+
+                <!-- Device List Container -->
+                <div id="device-list" class="space-y-3">
+                    <!-- Rendered dynamically via JS -->
+                </div>
+            </section>
+        </main>
+
+        <!-- TAB 2: PANDUAN NON-ROOT & KODE SUMBER KOTLIN (APK) -->
+        <main id="view-native" class="hidden flex-1 px-4 py-4 space-y-4">
+            <!-- Penjelasan Teknis Non-Root Per-Perangkat -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2.5">
+                <div class="flex items-center gap-2 text-cyan-400">
+                    <i data-lucide="cpu" class="w-4 h-4 shrink-0"></i>
+                    <h3 class="text-xs font-bold uppercase tracking-wider">Arsitektur Non-Root Per-Perangkat</h3>
+                </div>
+                <p class="text-xs text-slate-300 leading-relaxed">
+                    Untuk menghitung kuota (MB/GB) serta kecepatan masing-masing klien tanpa akses <strong>Root</strong>, APK ini menggabungkan 3 komponen:
+                </p>
+                <ul class="text-xs text-slate-400 space-y-1.5 list-disc pl-4">
+                    <li><strong class="text-slate-200">LocalProxyService.kt:</strong> Menjalankan server HTTP/HTTPS CONNECT Proxy ringan di port <code class="text-emerald-400 font-mono">8080</code> dan mencatat setiap byte download/upload berdasarkan IP asal klien (<code class="text-cyan-400 font-mono">socket.inetAddress</code>).</li>
+                    <li><strong class="text-slate-200">HotspotVpnService:</strong> Mempertahankan layanan foreground dengan notifikasi persisten agar proses penghitungan proxy tidak dimatikan sistem Android saat layar terkunci.</li>
+                    <li><strong class="text-slate-200">MainActivity.kt:</strong> Membaca tabel ARP (<code class="text-cyan-400 font-mono">ip neigh</code>), total kuota seluler (<code class="text-cyan-400 font-mono">NetworkStatsManager</code>), serta meneruskan JSON statistik per-IP ke WebView ini.</li>
+                </ul>
+            </div>
+
+            <!-- File 1: AndroidManifest.xml -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+                <div class="flex items-center justify-between px-3.5 py-2.5 bg-slate-850 border-b border-slate-800">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="file-code" class="w-4 h-4 text-emerald-400"></i>
+                        <span class="font-mono text-xs font-semibold text-slate-200">AndroidManifest.xml</span>
+                    </div>
+                    <button onclick="copyCode('code-manifest')" class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-medium text-cyan-400 transition-colors">
+                        <i data-lucide="copy" class="w-3 h-3"></i> Salin
+                    </button>
+                </div>
+                <pre id="code-manifest" class="selectable-code p-3.5 text-[11px] font-mono text-slate-300 overflow-x-auto leading-relaxed"><code>&lt;?xml version="1.0" encoding="utf-8"?&gt;
+&lt;manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    package="com.hotspot.monitor.nonroot"&gt;
+
+    &lt;!-- Izin Jaringan, Wi-Fi &amp; Foreground Service --&gt;
+    &lt;uses-permission android:name="android.permission.INTERNET" /&gt;
+    &lt;uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" /&gt;
+    &lt;uses-permission android:name="android.permission.ACCESS_WIFI_STATE" /&gt;
+    &lt;uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" /&gt;
+    &lt;uses-permission android:name="android.permission.FOREGROUND_SERVICE" /&gt;
+    &lt;uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" /&gt;
+
+    &lt;!-- Wajib untuk membaca NetworkStatsManager (Total Kuota) --&gt;
+    &lt;uses-permission
+        android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" /&gt;
+
+    &lt;application
+        android:allowBackup="true"
+        android:label="Hotspot Monitor Pro"
+        android:theme="@style/Theme.Material3.Dark.NoActionBar"
+        android:usesCleartextTraffic="true"&gt;
+
+        &lt;activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:screenOrientation="portrait"&gt;
+            &lt;intent-filter&gt;
+                &lt;action android:name="android.intent.action.MAIN" /&gt;
+                &lt;category android:name="android.intent.category.LAUNCHER" /&gt;
+            &lt;/intent-filter&gt;
+        &lt;/activity&gt;
+
+        &lt;!-- Service Proxy Lokal &amp; VPN Service untuk Pelacakan Per-IP --&gt;
+        &lt;service
+            android:name=".LocalProxyService"
+            android:exported="false"
+            android:permission="android.permission.BIND_VPN_SERVICE"
+            android:foregroundServiceType="specialUse"&gt;
+            &lt;intent-filter&gt;
+                &lt;action android:name="android.net.VpnService" /&gt;
+            &lt;/intent-filter&gt;
+        &lt;/service&gt;
+    &lt;/application&gt;
+&lt;/manifest&gt;</code></pre>
+            </div>
+
+            <!-- File 2: LocalProxyService.kt -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+                <div class="flex items-center justify-between px-3.5 py-2.5 bg-slate-850 border-b border-slate-800">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="server" class="w-4 h-4 text-emerald-400"></i>
+                        <span class="font-mono text-xs font-semibold text-slate-200">LocalProxyService.kt</span>
+                    </div>
+                    <button onclick="copyCode('code-proxy')" class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-medium text-cyan-400 transition-colors">
+                        <i data-lucide="copy" class="w-3 h-3"></i> Salin
+                    </button>
+                </div>
+                <pre id="code-proxy" class="selectable-code p-3.5 text-[11px] font-mono text-slate-300 overflow-x-auto leading-relaxed"><code>package com.hotspot.monitor.nonroot
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Intent
+import android.net.VpnService
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import java.io.InputStream
+import java.io.OutputStream
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicLong
+
+class LocalProxyService : VpnService() {
+
+    companion object {
+        const val PROXY_PORT = 8080
+        const val CHANNEL_ID = "hotspot_proxy_channel"
+
+        // Penyimpanan thread-safe untuk total byte &amp; kecepatan per IP klien
+        val clientRxBytes = ConcurrentHashMap&lt;String, AtomicLong&gt;()
+        val clientTxBytes = ConcurrentHashMap&lt;String, AtomicLong&gt;()
+        val proxyActiveClients = ConcurrentHashMap&lt;String, Long&gt;()
+
+        fun resetAllStats() {
+            clientRxBytes.clear()
+            clientTxBytes.clear()
+            proxyActiveClients.clear()
+        }
+    }
+
+    private var isRunning = false
+    private var serverSocket: ServerSocket? = null
+    private val executor = Executors.newCachedThreadPool()
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        startForegroundNotification()
+        if (!isRunning) {
+            isRunning = true
+            executor.execute { runProxyServer() }
+        }
+        return START_STICKY
+    }
+
+    private fun startForegroundNotification() {
+        if (Build.VERSION.SDK_INT &gt;= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "Hotspot Per-Device Traffic Proxy",
+                NotificationManager.IMPORTANCE_LOW
+            )
+            val manager = getSystemService(NotificationManager::class.java)
+            manager.createNotificationChannel(channel)
+        }
+        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle("Hotspot Monitor Pro Aktif")
+            .setContentText("Proxy Per-Perangkat berjalan di port $PROXY_PORT")
+            .setSmallIcon(android.R.drawable.stat_sys_wifi)
+            .setOngoing(true)
+            .build()
+        startForeground(101, notification)
+    }
+
+    private fun runProxyServer() {
+        try {
+            serverSocket = ServerSocket().apply {
+                reuseAddress = true
+                bind(InetSocketAddress("0.0.0.0", PROXY_PORT))
+            }
+            while (isRunning) {
+                val clientSocket = serverSocket?.accept() ?: break
+                executor.execute { handleClientConnection(clientSocket) }
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    private fun handleClientConnection(client: Socket) {
+        val clientIp = client.inetAddress.hostAddress ?: "unknown"
+        proxyActiveClients[clientIp] = System.currentTimeMillis()
+        clientRxBytes.putIfAbsent(clientIp, AtomicLong(0))
+        clientTxBytes.putIfAbsent(clientIp, AtomicLong(0))
+
+        try {
+            val clientIn = client.getInputStream()
+            val clientOut = client.getOutputStream()
+            val headerBuffer = ByteArray(8192)
+            val readLen = clientIn.read(headerBuffer)
+            if (readLen &lt;= 0) {
+                client.close()
+                return
+            }
+
+            // Catat byte request awal (Upload dari klien)
+            clientTxBytes[clientIp]?.addAndGet(readLen.toLong())
+            val requestText = String(headerBuffer, 0, readLen)
+            val firstLine = requestText.lines().firstOrNull() ?: return
+            val parts = firstLine.split(" ")
+            if (parts.size &lt; 2) return
+
+            val method = parts[0]
+            val target = parts[1]
+
+            if (method.equals("CONNECT", ignoreCase = true)) {
+                // HTTPS Tunneling (CONNECT host:443 HTTP/1.1)
+                val hostPort = target.split(":")
+                val host = hostPort[0]
+                val port = hostPort.getOrNull(1)?.toIntOrNull() ?: 443
+
+                val remote = Socket()
+                protect(remote) // Penting agar socket keluar tidak loop ke VpnService
+                remote.connect(InetSocketAddress(host, port), 10000)
+
+                val okResponse = "HTTP/1.1 200 Connection Established\r\n\r\n".toByteArray()
+                clientOut.write(okResponse)
+                clientOut.flush()
+
+                // Relay dua arah sambil menghitung byte masuk/keluar per IP
+                val t1 = executor.submit {
+                    pipeStream(clientIn, remote.getOutputStream(), clientTxBytes[clientIp]!!)
+                }
+                val t2 = executor.submit {
+                    pipeStream(remote.getInputStream(), clientOut, clientRxBytes[clientIp]!!)
+                }
+                t1.get()
+                t2.get()
+                remote.close()
+            } else {
+                // HTTP Standar
+                val hostHeader = requestText.lines()
+                    .find { it.startsWith("Host:", ignoreCase = true) }
+                    ?.substringAfter(":")?.trim() ?: return
+                val hostParts = hostHeader.split(":")
+                val host = hostParts[0]
+                val port = hostParts.getOrNull(1)?.toIntOrNull() ?: 80
+
+                val remote = Socket()
+                protect(remote)
+                remote.connect(InetSocketAddress(host, port), 10000)
+                remote.getOutputStream().write(headerBuffer, 0, readLen)
+                remote.getOutputStream().flush()
+
+                val t1 = executor.submit {
+                    pipeStream(clientIn, remote.getOutputStream(), clientTxBytes[clientIp]!!)
+                }
+                val t2 = executor.submit {
+                    pipeStream(remote.getInputStream(), clientOut, clientRxBytes[clientIp]!!)
+                }
+                t1.get()
+                t2.get()
+                remote.close()
+            }
+        } catch (_: Exception) {
+        } finally {
+            try { client.close() } catch (_: Exception) {}
+        }
+    }
+
+    private fun pipeStream(input: InputStream, output: OutputStream, counter: AtomicLong) {
+        val buffer = ByteArray(16384)
+        try {
+            while (true) {
+                val n = input.read(buffer)
+                if (n == -1) break
+                output.write(buffer, 0, n)
+                output.flush()
+                counter.addAndGet(n.toLong())
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    override fun onDestroy() {
+        isRunning = false
+        try { serverSocket?.close() } catch (_: Exception) {}
+        super.onDestroy()
+    }
+}</code></pre>
+            </div>
+
+            <!-- File 3: MainActivity.kt -->
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+                <div class="flex items-center justify-between px-3.5 py-2.5 bg-slate-850 border-b border-slate-800">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="file-terminal" class="w-4 h-4 text-cyan-400"></i>
+                        <span class="font-mono text-xs font-semibold text-slate-200">MainActivity.kt</span>
+                    </div>
+                    <button onclick="copyCode('code-kotlin')" class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-medium text-cyan-400 transition-colors">
+                        <i data-lucide="copy" class="w-3 h-3"></i> Salin
+                    </button>
+                </div>
+                <pre id="code-kotlin" class="selectable-code p-3.5 text-[11px] font-mono text-slate-300 overflow-x-auto leading-relaxed"><code>package com.hotspot.monitor.nonroot
+
+import android.annotation.SuppressLint
+import android.app.AppOpsManager
+import android.app.usage.NetworkStatsManager
+import android.content.Context
+import android.content.Intent
+import android.net.ConnectivityManager
+import android.net.TrafficStats
+import android.net.VpnService
+import android.os.Build
+import android.os.Bundle
+import android.os.Process
+import android.provider.Settings
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.BufferedReader
+import java.io.InputStreamReader
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var webView: WebView
+
+    private val vpnPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        startLocalProxyService()
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        // 1. Cek izin Usage Access untuk NetworkStatsManager
+        if (!hasUsageStatsPermission()) {
+            startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
+        }
+
+        // 2. Siapkan VpnService / LocalProxyService pada port 8080
+        val vpnIntent = VpnService.prepare(this)
+        if (vpnIntent != null) {
+            vpnPermissionLauncher.launch(vpnIntent)
+        } else {
+            startLocalProxyService()
+        }
+
+        webView = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            webViewClient = WebViewClient()
+            addJavascriptInterface(HotspotBridge(this@MainActivity), "AndroidHotspot")
+            loadUrl("file:///android_asset/index.html")
+        }
+        setContentView(webView)
+    }
+
+    private fun startLocalProxyService() {
+        val serviceIntent = Intent(this, LocalProxyService::class.java)
+        if (Build.VERSION.SDK_INT &gt;= Build.VERSION_CODES.O) {
+            startForegroundService(serviceIntent)
+        } else {
+            startService(serviceIntent)
+        }
+    }
+
+    private fun hasUsageStatsPermission(): Boolean {
+        val appOps = getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+        val mode = if (Build.VERSION.SDK_INT &gt;= Build.VERSION_CODES.Q) {
+            appOps.unsafeCheckOpNoThrow(
+                AppOpsManager.OPSTR_GET_USAGE_STATS,
+                Process.myUid(),
+                packageName
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            appOps.checkOpNoThrow(
+                AppOpsManager.OPSTR_GET_USAGE_STATS,
+                Process.myUid(),
+                packageName
+            )
+        }
+        return mode == AppOpsManager.MODE_ALLOWED
+    }
+
+    inner class HotspotBridge(private val context: Context) {
+
+        /**
+         * Menggabungkan daftar klien ARP ('ip neigh') dengan statistik byte
+         * per-IP dari LocalProxyService.kt (Non-Root)
+         */
+        @JavascriptInterface
+        fun getConnectedDevicesJson(): String {
+            val devicesArray = JSONArray()
+            try {
+                val process = Runtime.getRuntime().exec("ip neigh")
+                val reader = BufferedReader(InputStreamReader(process.inputStream))
+                var line: String?
+
+                while (reader.readLine().also { line = it } != null) {
+                    val parts = line!!.trim().split("\\s+".toRegex())
+                    if (parts.size &gt;= 6 &amp;&amp; parts[0].startsWith("192.168.")) {
+                        val ip = parts[0]
+                        val macIndex = parts.indexOf("lladdr")
+                        val mac = if (macIndex != -1 &amp;&amp; macIndex + 1 &lt; parts.size) {
+                            parts[macIndex + 1].uppercase()
+                        } else {
+                            "00:00:00:00:00:00"
+                        }
+                        val state = parts.last()
+
+                        if (state != "FAILED" &amp;&amp; mac != "00:00:00:00:00:00") {
+                            val rxBytes = LocalProxyService.clientRxBytes[ip]?.get() ?: 0L
+                            val txBytes = LocalProxyService.clientTxBytes[ip]?.get() ?: 0L
+                            val isProxyMode = LocalProxyService.proxyActiveClients.containsKey(ip)
+
+                            val obj = JSONObject().apply {
+                                put("ip", ip)
+                                put("mac", mac)
+                                put("status", state)
+                                put("rxBytes", rxBytes)
+                                put("txBytes", txBytes)
+                                put("isProxyMode", isProxyMode)
+                            }
+                            devicesArray.put(obj)
+                        }
+                    }
+                }
+                reader.close()
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+            return devicesArray.toString()
+        }
+
+        @JavascriptInterface
+        fun getTrafficStatsJson(): String {
+            val result = JSONObject()
+            try {
+                result.put("mobileRxBytes", TrafficStats.getMobileRxBytes())
+                result.put("mobileTxBytes", TrafficStats.getMobileTxBytes())
+
+                val nsm = context.getSystemService(Context.NETWORK_STATS_SERVICE) as NetworkStatsManager
+                val startTime = System.currentTimeMillis() - (24 * 60 * 60 * 1000L)
+                val endTime = System.currentTimeMillis()
+
+                @Suppress("DEPRECATION")
+                val bucket = nsm.querySummaryForDevice(
+                    ConnectivityManager.TYPE_MOBILE,
+                    null,
+                    startTime,
+                    endTime
+                )
+                result.put("totalRxBytes", bucket.rxBytes)
+                result.put("totalTxBytes", bucket.txBytes)
+            } catch (e: Exception) {
+                result.put("error", e.message)
+            }
+            return result.toString()
+        }
+
+        @JavascriptInterface
+        fun resetProxyCounters() {
+            LocalProxyService.resetAllStats()
+        }
+    }
+}</code></pre>
+            </div>
+        </main>
+
+        <!-- MODAL: EDIT NAMA SSID HOTSPOT -->
+        <div id="ssid-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-sm p-4 space-y-4 shadow-2xl">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-bold text-white">Ubah Label SSID Hotspot</h3>
+                    <button onclick="closeSsidModal()" class="text-slate-400 hover:text-white">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1.5">Nama Jaringan Hotspot (SSID)</label>
+                    <input id="ssid-input" type="text" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-cyan-500" placeholder="Contoh: Hotspot_Pribadi">
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button onclick="closeSsidModal()" class="px-3.5 py-2 rounded-xl text-xs font-medium text-slate-300 bg-slate-800 hover:bg-slate-700">Batal</button>
+                    <button onclick="saveSsid()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-950 bg-cyan-400 hover:bg-cyan-300">Simpan</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL: EDIT ALIAS PERANGKAT -->
+        <div id="alias-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-sm p-4 space-y-4 shadow-2xl">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-bold text-white">Beri Nama Alias Perangkat</h3>
+                    <button onclick="closeAliasModal()" class="text-slate-400 hover:text-white">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <div class="bg-slate-950 p-2.5 rounded-xl border border-slate-800 text-xs space-y-1 font-mono">
+                    <div class="text-slate-400">IP: <span id="alias-modal-ip" class="text-cyan-400"></span></div>
+                    <div class="text-slate-400">MAC: <span id="alias-modal-mac" class="text-slate-200"></span></div>
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1.5">Nama Pemilik / Perangkat</label>
+                    <input id="alias-input" type="text" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:outline-none focus:border-cyan-500" placeholder="Contoh: HP Adik / Laptop Kerja">
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button onclick="closeAliasModal()" class="px-3.5 py-2 rounded-xl text-xs font-medium text-slate-300 bg-slate-800 hover:bg-slate-700">Batal</button>
+                    <button onclick="saveAlias()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-950 bg-emerald-400 hover:bg-emerald-300">Simpan Alias</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODAL: SET BATAS KUOTA PER PERANGKAT -->
+        <div id="limit-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-sm p-4 space-y-4 shadow-2xl">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-bold text-white">Batas Peringatan Kuota Klien</h3>
+                    <button onclick="closeLimitModal()" class="text-slate-400 hover:text-white">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+                <div class="bg-slate-950 p-2.5 rounded-xl border border-slate-800 text-xs space-y-1 font-mono">
+                    <div class="text-slate-400">Perangkat: <span id="limit-modal-name" class="text-white font-sans font-semibold"></span></div>
+                    <div class="text-slate-400">IP / MAC: <span id="limit-modal-mac" class="text-cyan-400"></span></div>
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-400 mb-1.5">Batas Kuota Peringatan (dalam MB, 0 = Tanpa Batas)</label>
+                    <div class="flex items-center gap-2">
+                        <input id="limit-input" type="number" min="0" step="50" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm font-mono text-white focus:outline-none focus:border-amber-500" placeholder="Contoh: 500">
+                        <span class="text-xs font-mono font-bold text-slate-400">MB</span>
+                    </div>
+                    <div class="flex items-center gap-1.5 mt-2">
+                        <button type="button" onclick="document.getElementById('limit-input').value=250" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-mono text-slate-300">250 MB</button>
+                        <button type="button" onclick="document.getElementById('limit-input').value=500" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-mono text-slate-300">500 MB</button>
+                        <button type="button" onclick="document.getElementById('limit-input').value=1024" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-mono text-slate-300">1 GB</button>
+                        <button type="button" onclick="document.getElementById('limit-input').value=0" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-mono text-rose-400">Off</button>
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button onclick="closeLimitModal()" class="px-3.5 py-2 rounded-xl text-xs font-medium text-slate-300 bg-slate-800 hover:bg-slate-700">Batal</button>
+                    <button onclick="saveQuotaLimit()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-950 bg-amber-400 hover:bg-amber-300">Simpan Batas</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- CUSTOM TOAST MESSAGE BOX (Pengganti alert) -->
+        <div id="toast-box" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden items-center gap-2 px-4 py-2.5 rounded-full bg-slate-800 border border-cyan-500/40 text-xs font-medium text-white shadow-xl">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+            <span id="toast-text">Tersimpan</span>
+        </div>
+
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. DATABASE OUI VENDOR (IDENTIFIKASI MEREK)
+        // ==========================================
+        const OUI_DATABASE = {
+            "24:F5:AA": { brand: "Samsung", type: "phone", color: "text-blue-400" },
+            "8C:F5:A3": { brand: "Samsung", type: "phone", color: "text-blue-400" },
+            "64:CC:2E": { brand: "Xiaomi", type: "phone", color: "text-orange-400" },
+            "AC:C1:EE": { brand: "Xiaomi", type: "phone", color: "text-orange-400" },
+            "F0:18:98": { brand: "Apple iPhone", type: "phone", color: "text-slate-200" },
+            "3C:22:FB": { brand: "Apple MacBook", type: "laptop", color: "text-slate-200" },
+            "A4:3B:FA": { brand: "OPPO", type: "phone", color: "text-emerald-400" },
+            "50:2B:73": { brand: "Vivo", type: "phone", color: "text-cyan-400" },
+            "00:1A:2B": { brand: "ASUS", type: "laptop", color: "text-indigo-400" },
+            "DC:A6:32": { brand: "Raspberry Pi", type: "cpu", color: "text-rose-400" }
+        };
+
+        function detectVendorFromMac(mac) {
+            if (!mac) return { brand: "Perangkat Tidak Dikenal", type: "smartphone", color: "text-slate-400" };
+            const prefix = mac.toUpperCase().substring(0, 8);
+            if (OUI_DATABASE[prefix]) {
+                return OUI_DATABASE[prefix];
+            }
+            // Cek bit Locally Administered (Randomized MAC pada Android 10+ / iOS 14+)
+            const secondChar = mac.charAt(1).toUpperCase();
+            if (['2', '6', 'A', 'E'].includes(secondChar)) {
+                return { brand: "Private MAC (Android/iOS)", type: "shield", color: "text-purple-400" };
+            }
+            return { brand: "Perangkat Jaringan", type: "smartphone", color: "text-slate-400" };
+        }
+
+        // ==========================================
+        // 2. STATE APLIKASI & STORAGE
+        // ==========================================
+        let isMonitoring = true;
+        let currentFilter = 'ALL';
+        let editingMac = null;
+        let limitEditingMac = null;
+
+        // Load alias, batas kuota & SSID dari localStorage
+        let deviceAliases = JSON.parse(localStorage.getItem('hotspot_device_aliases') || '{}');
+        let deviceQuotaLimits = JSON.parse(localStorage.getItem('hotspot_device_limits') || '{}');
+        let alertedDevices = {};
+        let savedSsid = localStorage.getItem('hotspot_ssid') || 'Galaxy_Hotspot_5G';
+
+        // Data perangkat awal dengan rincian konsumsi data & mode pengukuran
+        let connectedDevices = [
+            {
+                ip: "192.168.43.14",
+                mac: "24:F5:AA:81:9C:12",
+                status: "REACHABLE",
+                isProxyMode: true,
+                dlMB: 245.80,
+                ulMB: 31.40,
+                dlSpeedMBs: 0.85,
+                ulSpeedMBs: 0.11,
+                connectedSeconds: 2740
+            },
+            {
+                ip: "192.168.43.89",
+                mac: "64:CC:2E:44:1B:09",
+                status: "REACHABLE",
+                isProxyMode: true,
+                dlMB: 118.50,
+                ulMB: 22.10,
+                dlSpeedMBs: 0.34,
+                ulSpeedMBs: 0.05,
+                connectedSeconds: 1325
+            },
+            {
+                ip: "192.168.43.102",
+                mac: "F0:18:98:7D:33:E1",
+                status: "REACHABLE",
+                isProxyMode: false, // Fallback Estimasi Proporsional
+                dlMB: 38.40,
+                ulMB: 7.90,
+                dlSpeedMBs: 0.14,
+                ulSpeedMBs: 0.02,
+                connectedSeconds: 615
+            },
+            {
+                ip: "192.168.43.211",
+                mac: "A4:3B:FA:19:02:88",
+                status: "STALE",
+                isProxyMode: false,
+                dlMB: 15.50,
+                ulMB: 3.00,
+                dlSpeedMBs: 0.00,
+                ulSpeedMBs: 0.00,
+                connectedSeconds: 5120
+            }
+        ];
+
+        // Statistik Trafik Global (MB)
+        let totalDownloadMB = 418.20;
+        let totalUploadMB = 64.40;
+        let lastNativeRx = null;
+        let lastNativeTx = null;
+        let prevNativeClientBytes = {};
+
+        // Riwayat 60 detik untuk grafik
+        const MAX_HISTORY = 60;
+        let dlHistory = Array.from({ length: MAX_HISTORY }, () => +(Math.random() * 1.4 + 0.2).toFixed(2));
+        let ulHistory = Array.from({ length: MAX_HISTORY }, () => +(Math.random() * 0.35 + 0.05).toFixed(2));
+
+        // ==========================================
+        // 3. FUNGSI RENDER UI & FORMATTING
+        // ==========================================
+        function formatBytesFromMB(mb) {
+            if (mb >= 1024) {
+                return { val: (mb / 1024).toFixed(2), unit: "GB" };
+            }
+            return { val: mb.toFixed(1), unit: "MB" };
+        }
+
+        function formatSpeed(mbPerSec) {
+            if (mbPerSec < 1) {
+                return { val: Math.round(mbPerSec * 1024), unit: "KB/s" };
+            }
+            return { val: mbPerSec.toFixed(2), unit: "MB/s" };
+        }
+
+        function formatDuration(sec) {
+            const h = Math.floor(sec / 3600);
+            const m = Math.floor((sec % 3600) / 60);
+            const s = sec % 60;
+            if (h > 0) return `${h}j ${m}m`;
+            if (m > 0) return `${m}m ${s}d`;
+            return `${s}d`;
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast-box');
+            document.getElementById('toast-text').textContent = msg;
+            toast.classList.remove('hidden');
+            toast.classList.add('flex');
+            setTimeout(() => {
+                toast.classList.add('hidden');
+                toast.classList.remove('flex');
+            }, 2400);
+        }
+
+        function renderDevices() {
+            const container = document.getElementById('device-list');
+            const filtered = connectedDevices.filter(dev => {
+                if (currentFilter === 'ALL') return true;
+                if (currentFilter === 'PROXY') return dev.isProxyMode === true;
+                return dev.status === currentFilter;
+            });
+
+            const activeCount = connectedDevices.filter(d => d.status === 'REACHABLE').length;
+            document.getElementById('device-count').textContent = connectedDevices.length;
+            const activeBadge = document.getElementById('active-devices-badge');
+            if (activeBadge) activeBadge.textContent = activeCount;
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-8 bg-slate-900/50 border border-slate-800/80 rounded-2xl">
+                        <p class="text-xs text-slate-400">Tidak ada perangkat pada kategori filter ini.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            const totalGlobalMB = Math.max(0.1, totalDownloadMB + totalUploadMB);
+
+            // Urutkan berdasarkan konsumsi data terbesar
+            const sorted = [...filtered].sort((a, b) => (b.dlMB + b.ulMB) - (a.dlMB + a.ulMB));
+
+            container.innerHTML = sorted.map(dev => {
+                const vendor = detectVendorFromMac(dev.mac);
+                const alias = deviceAliases[dev.mac];
+                const displayName = alias ? alias : vendor.brand;
+                const isReachable = dev.status === 'REACHABLE';
+
+                // Perhitungan Kuota & Persentase Per Perangkat
+                const devTotalMB = dev.dlMB + dev.ulMB;
+                const sharePercent = Math.min(100, Math.round((devTotalMB / totalGlobalMB) * 100));
+                const devTotalFmt = formatBytesFromMB(devTotalMB);
+                const devDlFmt = formatBytesFromMB(dev.dlMB);
+                const devUlFmt = formatBytesFromMB(dev.ulMB);
+                const devDlSpd = formatSpeed(isMonitoring ? dev.dlSpeedMBs : 0);
+                const devUlSpd = formatSpeed(isMonitoring ? dev.ulSpeedMBs : 0);
+
+                // Cek Batas Kuota Per Perangkat
+                const limitMB = deviceQuotaLimits[dev.mac] || 0;
+                const isOverLimit = limitMB > 0 && devTotalMB >= limitMB;
+
+                if (isOverLimit && !alertedDevices[dev.mac]) {
+                    alertedDevices[dev.mac] = true;
+                    showToast(`Peringatan: ${displayName} melewati batas ${limitMB} MB!`);
+                }
+
+                const modeBadge = dev.isProxyMode
+                    ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30" title="Terhubung via Proxy Port 8080">
+                         <i data-lucide="check-circle-2" class="w-2.5 h-2.5"></i> Akurat (Proxy)
+                       </span>`
+                    : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30" title="Proxy belum diset di klien, menggunakan estimasi proporsional">
+                         <i data-lucide="sparkles" class="w-2.5 h-2.5"></i> Estimasi
+                       </span>`;
+
+                const statusDot = isReachable
+                    ? `<span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0" title="REACHABLE"></span>`
+                    : `<span class="w-2 h-2 rounded-full bg-amber-400 shrink-0" title="STALE"></span>`;
+
+                const iconName = vendor.type === 'laptop' ? 'laptop' : (vendor.type === 'shield' ? 'shield' : 'smartphone');
+                const cardBorder = isOverLimit ? 'border-rose-500/60 bg-rose-950/15' : 'border-slate-800/90 bg-slate-900/90';
+                const barColor = isOverLimit ? 'bg-rose-500' : (dev.isProxyMode ? 'bg-gradient-to-r from-cyan-400 to-emerald-400' : 'bg-amber-400');
+
+                return `
+                    <div class="${cardBorder} hover:bg-slate-900 border rounded-2xl p-3.5 transition-all space-y-3 shadow-md">
+                        <!-- Baris Atas: Identitas Perangkat & Badge Mode -->
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <div class="w-10 h-10 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-center shrink-0 relative">
+                                    <i data-lucide="${iconName}" class="w-5 h-5 ${vendor.color}"></i>
+                                    <span class="absolute -bottom-0.5 -right-0.5 p-0.5 bg-slate-950 rounded-full">${statusDot}</span>
+                                </div>
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-1.5">
+                                        <h3 class="text-sm font-semibold text-white truncate">${displayName}</h3>
+                                        <button onclick="openAliasModal('${dev.ip}', '${dev.mac}')" class="p-1 text-slate-400 hover:text-cyan-400 rounded-md transition-colors shrink-0" title="Ganti Nama Perangkat">
+                                            <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                                        </button>
+                                    </div>
+                                    <p class="text-[11px] text-slate-400 truncate">
+                                        ${alias ? `<span class="text-cyan-400/90">${vendor.brand}</span> • ` : ''}Aktif ${formatDuration(dev.connectedSeconds)}
+                                    </p>
+                                </div>
+                            </div>
+                            <div class="flex flex-col items-end gap-1 shrink-0">
+                                ${modeBadge}
+                                <button onclick="openLimitModal('${dev.mac}', '${displayName.replace(/'/g, "\\'")}')" class="inline-flex items-center gap-1 text-[10px] font-mono ${limitMB > 0 ? (isOverLimit ? 'text-rose-400 font-bold' : 'text-amber-300') : 'text-slate-400 hover:text-cyan-400'} transition-colors">
+                                    <i data-lucide="bell" class="w-3 h-3"></i>
+                                    ${limitMB > 0 ? `Batas: ${limitMB}MB` : 'Set Batas'}
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Kotak Statistik Konsumsi Data & Kecepatan Per-Perangkat -->
+                        <div class="bg-slate-950/80 border border-slate-800/80 rounded-xl p-2.5 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <span class="text-[10px] uppercase tracking-wider text-slate-500 block">Total Terpakai</span>
+                                    <div class="flex items-baseline gap-1">
+                                        <span class="text-base font-bold font-mono ${isOverLimit ? 'text-rose-400' : 'text-white'}">${devTotalFmt.val}</span>
+                                        <span class="text-[11px] font-semibold text-cyan-400">${devTotalFmt.unit}</span>
+                                        <span class="text-[10px] font-mono text-slate-400 ml-1">(${sharePercent}%)</span>
+                                    </div>
+                                </div>
+
+                                <!-- Rincian DL / UL & Kecepatan Live Perangkat -->
+                                <div class="text-right font-mono text-[11px] space-y-0.5">
+                                    <div class="flex items-center justify-end gap-2">
+                                        <span class="text-emerald-400">↓ ${devDlFmt.val}${devDlFmt.unit}</span>
+                                        <span class="text-cyan-400">↑ ${devUlFmt.val}${devUlFmt.unit}</span>
+                                    </div>
+                                    <div class="text-[10px] text-slate-400">
+                                        Speed: <span class="text-slate-200">${devDlSpd.val} ${devDlSpd.unit}</span> / <span class="text-slate-300">${devUlSpd.val} ${devUlSpd.unit}</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Progress Bar Porsi Kuota -->
+                            <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                                <div class="${barColor} h-full rounded-full transition-all duration-500" style="width: ${sharePercent}%"></div>
+                            </div>
+                        </div>
+
+                        <!-- Footer IP & MAC -->
+                        <div class="flex items-center justify-between text-[11px] font-mono pt-0.5">
+                            <div class="flex items-center gap-1.5 text-slate-300">
+                                <span class="text-slate-500">IP:</span>
+                                <span class="text-cyan-300 font-medium">${dev.ip}</span>
+                            </div>
+                            <div class="flex items-center gap-1.5 text-slate-400">
+                                <span class="text-slate-500">MAC:</span>
+                                <span>${dev.mac}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // ==========================================
+        // 4. GRAFIK REAL-TIME 60 DETIK (CANVAS)
+        // ==========================================
+        function drawTrafficChart() {
+            const canvas = document.getElementById('trafficChart');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+
+            // Sesuaikan resolusi HiDPI
+            const rect = canvas.parentElement.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.scale(dpr, dpr);
+
+            const w = rect.width;
+            const h = rect.height;
+
+            ctx.clearRect(0, 0, w, h);
+
+            // Grid horizontal halus
+            ctx.strokeStyle = 'rgba(51, 65, 85, 0.35)';
+            ctx.lineWidth = 1;
+            for (let i = 1; i <= 3; i++) {
+                const y = (h / 4) * i;
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(w, y);
+                ctx.stroke();
+            }
+
+            const maxVal = Math.max(2.5, ...dlHistory, ...ulHistory);
+            const stepX = w / (MAX_HISTORY - 1);
+
+            // Fungsi helper menggambar garis + area gradasi
+            function plotSeries(data, strokeColor, fillTop, fillBottom) {
+                ctx.beginPath();
+                data.forEach((val, idx) => {
+                    const x = idx * stepX;
+                    const y = h - (val / maxVal) * (h - 10) - 4;
+                    if (idx === 0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                });
+
+                ctx.strokeStyle = strokeColor;
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Area fill
+                ctx.lineTo(w, h);
+                ctx.lineTo(0, h);
+                ctx.closePath();
+                const grad = ctx.createLinearGradient(0, 0, 0, h);
+                grad.addColorStop(0, fillTop);
+                grad.addColorStop(1, fillBottom);
+                ctx.fillStyle = grad;
+                ctx.fill();
+            }
+
+            // Gambar Download (Emerald) & Upload (Cyan)
+            plotSeries(dlHistory, '#34d399', 'rgba(52, 211, 153, 0.25)', 'rgba(52, 211, 153, 0.0)');
+            plotSeries(ulHistory, '#22d3ee', 'rgba(34, 211, 238, 0.20)', 'rgba(34, 211, 238, 0.0)');
+        }
+
+        // ==========================================
+        // 5. LOOP PEMANTAUAN REAL-TIME & ANDROID BRIDGE
+        // ==========================================
+        function updateTelemetry() {
+            if (!isMonitoring) return;
+
+            let dlSpeedMBs = 0;
+            let ulSpeedMBs = 0;
+
+            // Cek apakah berjalan di dalam Android WebView dengan JavascriptInterface
+            if (window.AndroidHotspot && typeof window.AndroidHotspot.getTrafficStatsJson === 'function') {
+                try {
+                    const stats = JSON.parse(window.AndroidHotspot.getTrafficStatsJson());
+                    if (stats.mobileRxBytes !== undefined) {
+                        if (lastNativeRx !== null) {
+                            dlSpeedMBs = Math.max(0, (stats.mobileRxBytes - lastNativeRx) / (1024 * 1024));
+                            ulSpeedMBs = Math.max(0, (stats.mobileTxBytes - lastNativeTx) / (1024 * 1024));
+                        }
+                        lastNativeRx = stats.mobileRxBytes;
+                        lastNativeTx = stats.mobileTxBytes;
+                    }
+                    if (stats.totalRxBytes !== undefined) {
+                        totalDownloadMB = stats.totalRxBytes / (1024 * 1024);
+                        totalUploadMB = stats.totalTxBytes / (1024 * 1024);
+                    }
+
+                    // Sinkronkan perangkat nyata & statistik byte per-IP dari LocalProxyService
+                    const nativeDevices = JSON.parse(window.AndroidHotspot.getConnectedDevicesJson());
+                    if (Array.isArray(nativeDevices)) {
+                        let proxySumRx = 0;
+                        let proxySumTx = 0;
+                        nativeDevices.forEach(nd => {
+                            if (nd.isProxyMode) {
+                                proxySumRx += (nd.rxBytes || 0);
+                                proxySumTx += (nd.txBytes || 0);
+                            }
+                        });
+
+                        const nonProxyDevices = nativeDevices.filter(nd => !nd.isProxyMode && nd.status === 'REACHABLE');
+                        const remainingDlMB = Math.max(0, totalDownloadMB - (proxySumRx / (1024 * 1024)));
+                        const remainingUlMB = Math.max(0, totalUploadMB - (proxySumTx / (1024 * 1024)));
+
+                        connectedDevices = nativeDevices.map(nd => {
+                            const existing = connectedDevices.find(d => d.mac === nd.mac);
+                            const prevBytes = prevNativeClientBytes[nd.ip] || { rx: nd.rxBytes || 0, tx: nd.txBytes || 0 };
+
+                            let devDlMB = 0;
+                            let devUlMB = 0;
+                            let devDlSpd = 0;
+                            let devUlSpd = 0;
+
+                            if (nd.isProxyMode) {
+                                devDlMB = (nd.rxBytes || 0) / (1024 * 1024);
+                                devUlMB = (nd.txBytes || 0) / (1024 * 1024);
+                                devDlSpd = Math.max(0, ((nd.rxBytes || 0) - prevBytes.rx) / (1024 * 1024));
+                                devUlSpd = Math.max(0, ((nd.txBytes || 0) - prevBytes.tx) / (1024 * 1024));
+                            } else if (nonProxyDevices.length > 0 && nd.status === 'REACHABLE') {
+                                // Fallback estimasi proporsional untuk perangkat non-proxy
+                                devDlMB = remainingDlMB / nonProxyDevices.length;
+                                devUlMB = remainingUlMB / nonProxyDevices.length;
+                                devDlSpd = dlSpeedMBs / nonProxyDevices.length;
+                                devUlSpd = ulSpeedMBs / nonProxyDevices.length;
+                            }
+
+                            prevNativeClientBytes[nd.ip] = { rx: nd.rxBytes || 0, tx: nd.txBytes || 0 };
+
+                            return {
+                                ip: nd.ip,
+                                mac: nd.mac,
+                                status: nd.status,
+                                isProxyMode: Boolean(nd.isProxyMode),
+                                dlMB: devDlMB,
+                                ulMB: devUlMB,
+                                dlSpeedMBs: devDlSpd,
+                                ulSpeedMBs: devUlSpd,
+                                connectedSeconds: existing ? existing.connectedSeconds + 1 : 1
+                            };
+                        });
+                    }
+                } catch (e) {
+                    console.error("Bridge error:", e);
+                }
+            } else {
+                // Mode Simulasi Web Browser (menghitung konsumsi per perangkat & total global)
+                let tickTotalDl = 0;
+                let tickTotalUl = 0;
+
+                connectedDevices.forEach(dev => {
+                    dev.connectedSeconds += 1;
+                    if (dev.status === 'REACHABLE') {
+                        // Perangkat proxy memiliki variasi trafik realistis
+                        const factor = dev.isProxyMode ? (dev.ip.endsWith('.14') ? 1.35 : 0.65) : 0.30;
+                        const dSpd = +(Math.random() * 0.75 * factor + 0.04).toFixed(2);
+                        const uSpd = +(Math.random() * 0.16 * factor + 0.01).toFixed(2);
+
+                        dev.dlSpeedMBs = dSpd;
+                        dev.ulSpeedMBs = uSpd;
+                        dev.dlMB += dSpd;
+                        dev.ulMB += uSpd;
+
+                        tickTotalDl += dSpd;
+                        tickTotalUl += uSpd;
+                    } else {
+                        dev.dlSpeedMBs = 0;
+                        dev.ulSpeedMBs = 0;
+                    }
+                });
+
+                dlSpeedMBs = tickTotalDl;
+                ulSpeedMBs = tickTotalUl;
+                totalDownloadMB = connectedDevices.reduce((sum, d) => sum + d.dlMB, 0);
+                totalUploadMB = connectedDevices.reduce((sum, d) => sum + d.ulMB, 0);
+            }
+
+            // Update DOM Total Data
+            const totalCombinedMB = totalDownloadMB + totalUploadMB;
+            const totalFmt = formatBytesFromMB(totalCombinedMB);
+            const dlFmt = formatBytesFromMB(totalDownloadMB);
+            const ulFmt = formatBytesFromMB(totalUploadMB);
+
+            document.getElementById('total-data-val').textContent = totalFmt.val;
+            document.getElementById('total-data-unit').textContent = totalFmt.unit;
+            document.getElementById('total-dl-val').textContent = `${dlFmt.val} ${dlFmt.unit}`;
+            document.getElementById('total-ul-val').textContent = `${ulFmt.val} ${ulFmt.unit}`;
+
+            // Update DOM Kecepatan Live
+            const totalSpeedFmt = formatSpeed(dlSpeedMBs + ulSpeedMBs);
+            const dlSpeedFmt = formatSpeed(dlSpeedMBs);
+            const ulSpeedFmt = formatSpeed(ulSpeedMBs);
+
+            document.getElementById('live-speed-val').textContent = totalSpeedFmt.val;
+            document.getElementById('live-speed-unit').textContent = totalSpeedFmt.unit;
+            document.getElementById('dl-speed-val').textContent = `${dlSpeedFmt.val} ${dlSpeedFmt.unit}`;
+            document.getElementById('ul-speed-val').textContent = `${ulSpeedFmt.val} ${ulSpeedFmt.unit}`;
+
+            // Update Grafik 60 Detik
+            dlHistory.push(dlSpeedMBs);
+            dlHistory.shift();
+            ulHistory.push(ulSpeedMBs);
+            ulHistory.shift();
+            drawTrafficChart();
+
+            // Perbarui timer durasi perangkat
+            renderDevices();
+        }
+
+        // ==========================================
+        // 6. INTERAKSI PENGGUNA (KONTROL & MODAL)
+        // ==========================================
+        function toggleMonitoring() {
+            isMonitoring = !isMonitoring;
+            const btn = document.getElementById('toggle-monitor-btn');
+            const text = document.getElementById('toggle-text');
+            const badge = document.getElementById('hotspot-badge');
+            const ring = document.getElementById('status-ring');
+            const statusIcon = document.getElementById('status-icon');
+
+            if (isMonitoring) {
+                btn.className = "flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30 hover:bg-rose-500/25 active:scale-95 transition-all";
+                btn.innerHTML = `<i data-lucide="square" class="w-3.5 h-3.5 fill-current"></i><span>Stop</span>`;
+                badge.className = "inline-flex items-center gap-1 text-emerald-400 font-medium";
+                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>Tethering Aktif`;
+                ring.classList.remove('hidden');
+                statusIcon.classList.replace('text-slate-500', 'text-emerald-400');
+                showToast("Pemantauan real-time dilanjutkan");
+            } else {
+                btn.className = "flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25 active:scale-95 transition-all";
+                btn.innerHTML = `<i data-lucide="play" class="w-3.5 h-3.5 fill-current"></i><span>Start</span>`;
+                badge.className = "inline-flex items-center gap-1 text-slate-400 font-medium";
+                badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>Monitor Dijeda`;
+                ring.classList.add('hidden');
+                statusIcon.classList.replace('text-emerald-400', 'text-slate-500');
+                document.getElementById('live-speed-val').textContent = "0";
+                document.getElementById('live-speed-unit').textContent = "KB/s";
+                showToast("Pemantauan dijeda");
+            }
+            lucide.createIcons();
+        }
+
+        function resetTrafficCounter() {
+            totalDownloadMB = 0;
+            totalUploadMB = 0;
+            alertedDevices = {};
+            connectedDevices.forEach(dev => {
+                dev.dlMB = 0;
+                dev.ulMB = 0;
+                dev.dlSpeedMBs = 0;
+                dev.ulSpeedMBs = 0;
+            });
+            if (window.AndroidHotspot && typeof window.AndroidHotspot.resetProxyCounters === 'function') {
+                window.AndroidHotspot.resetProxyCounters();
+            }
+            dlHistory = Array(MAX_HISTORY).fill(0);
+            ulHistory = Array(MAX_HISTORY).fill(0);
+            updateTelemetry();
+            drawTrafficChart();
+            showToast("Statistik kuota global & per-perangkat di-reset");
+        }
+
+        function scanDevicesNow() {
+            const icon = document.getElementById('scan-icon');
+            icon.classList.add('animate-spin');
+
+            setTimeout(() => {
+                icon.classList.remove('animate-spin');
+                // Simulasi pembaruan status ARP (misal ada perangkat yang berubah status)
+                connectedDevices = connectedDevices.map(dev => {
+                    if (dev.mac === "A4:3B:FA:19:02:88") {
+                        return { ...dev, status: dev.status === "STALE" ? "REACHABLE" : "STALE" };
+                    }
+                    return dev;
+                });
+                renderDevices();
+                showToast("Tabel ARP (ip neigh) diperbarui");
+            }, 600);
+        }
+
+        function setDeviceFilter(filter) {
+            currentFilter = filter;
+            const filters = {
+                'ALL': 'filter-all',
+                'REACHABLE': 'filter-reachable',
+                'PROXY': 'filter-proxy'
+            };
+
+            Object.entries(filters).forEach(([key, id]) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                if (key === filter) {
+                    el.className = "px-3 py-1 rounded-full text-xs font-medium bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 whitespace-nowrap";
+                } else {
+                    el.className = "px-3 py-1 rounded-full text-xs font-medium bg-slate-900 text-slate-400 border border-slate-800 hover:text-slate-200 whitespace-nowrap";
+                }
+            });
+            renderDevices();
+        }
+
+        // Navigasi Tab
+        function switchTab(tab) {
+            const dashView = document.getElementById('view-dashboard');
+            const nativeView = document.getElementById('view-native');
+            const btnDash = document.getElementById('tab-btn-dashboard');
+            const btnNative = document.getElementById('tab-btn-native');
+
+            if (tab === 'dashboard') {
+                dashView.classList.remove('hidden');
+                nativeView.classList.add('hidden');
+                btnDash.className = "flex items-center justify-center gap-2 py-2 text-xs font-semibold rounded-lg bg-gradient-to-r from-cyan-500/20 to-emerald-500/20 text-cyan-300 border border-cyan-500/30 transition-all";
+                btnNative.className = "flex items-center justify-center gap-2 py-2 text-xs font-semibold rounded-lg text-slate-400 hover:text-slate-200 transition-all";
+                drawTrafficChart();
+            } else {
+                dashView.classList.add('hidden');
+                nativeView.classList.remove('hidden');
+                btnNative.className = "flex items-center justify-center gap-2 py-2 text-xs font-semibold rounded-lg bg-gradient-to-r from-cyan-500/20 to-emerald-500/20 text-cyan-300 border border-cyan-500/30 transition-all";
+                btnDash.className = "flex items-center justify-center gap-2 py-2 text-xs font-semibold rounded-lg text-slate-400 hover:text-slate-200 transition-all";
+            }
+        }
+
+        // Modal SSID
+        function openSsidModal() {
+            document.getElementById('ssid-input').value = savedSsid;
+            const modal = document.getElementById('ssid-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeSsidModal() {
+            const modal = document.getElementById('ssid-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function saveSsid() {
+            const val = document.getElementById('ssid-input').value.trim();
+            if (val) {
+                savedSsid = val;
+                localStorage.setItem('hotspot_ssid', savedSsid);
+                document.getElementById('ssid-display').textContent = savedSsid;
+                showToast("Nama SSID diperbarui");
+            }
+            closeSsidModal();
+        }
+
+        // Modal Alias Perangkat
+        function openAliasModal(ip, mac) {
+            editingMac = mac;
+            document.getElementById('alias-modal-ip').textContent = ip;
+            document.getElementById('alias-modal-mac').textContent = mac;
+            document.getElementById('alias-input').value = deviceAliases[mac] || '';
+            const modal = document.getElementById('alias-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeAliasModal() {
+            const modal = document.getElementById('alias-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function saveAlias() {
+            if (!editingMac) return;
+            const val = document.getElementById('alias-input').value.trim();
+            if (val) {
+                deviceAliases[editingMac] = val;
+            } else {
+                delete deviceAliases[editingMac];
+            }
+            localStorage.setItem('hotspot_device_aliases', JSON.stringify(deviceAliases));
+            renderDevices();
+            closeAliasModal();
+            showToast("Nama alias perangkat disimpan");
+        }
+
+        // Modal Set Batas Kuota Per Perangkat
+        function openLimitModal(mac, name) {
+            limitEditingMac = mac;
+            document.getElementById('limit-modal-name').textContent = name;
+            document.getElementById('limit-modal-mac').textContent = mac;
+            document.getElementById('limit-input').value = deviceQuotaLimits[mac] || '';
+            const modal = document.getElementById('limit-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeLimitModal() {
+            const modal = document.getElementById('limit-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function saveQuotaLimit() {
+            if (!limitEditingMac) return;
+            const val = parseFloat(document.getElementById('limit-input').value);
+            if (!isNaN(val) && val > 0) {
+                deviceQuotaLimits[limitEditingMac] = val;
+                delete alertedDevices[limitEditingMac];
+                showToast(`Batas peringatan diatur ke ${val} MB`);
+            } else {
+                delete deviceQuotaLimits[limitEditingMac];
+                delete alertedDevices[limitEditingMac];
+                showToast("Batas kuota perangkat dinonaktifkan");
+            }
+            localStorage.setItem('hotspot_device_limits', JSON.stringify(deviceQuotaLimits));
+            renderDevices();
+            closeLimitModal();
+        }
+
+        // Salin Teks Cepat (IP Gateway / Port)
+        function copyQuickText(text, label) {
+            const textArea = document.createElement('textarea');
+            textArea.value = text;
+            document.body.appendChild(textArea);
+            textArea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textArea);
+            showToast(`${label} (${text}) disalin`);
+        }
+
+        // Salin Kode Kotlin / XML
+        function copyCode(elementId) {
+            const codeEl = document.getElementById(elementId);
+            const textArea = document.createElement('textarea');
+            textArea.value = codeEl.innerText;
+            document.body.appendChild(textArea);
+            textArea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textArea);
+            showToast("Kode berhasil disalin ke clipboard");
+        }
+
+        // ==========================================
+        // 7. INISIALISASI SAAT HALAMAN DIMUAT
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('ssid-display').textContent = savedSsid;
+            lucide.createIcons();
+            renderDevices();
+            drawTrafficChart();
+            setInterval(updateTelemetry, 1000);
+        });
+
+        window.addEventListener('resize', drawTrafficChart);
+    </script>
+</body>
+</html>

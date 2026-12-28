@@ -1,0 +1,6 @@
+{
+  "name": "Hotspot Monitor Pro - Non-Root Android",
+  "description": "Pantau pemakaian kuota dan kecepatan hotspot per perangkat tanpa root dengan dukungan proxy lokal dan kode sumber APK Kotlin.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
